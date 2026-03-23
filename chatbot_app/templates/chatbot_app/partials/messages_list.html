@@ -1,0 +1,3 @@
+{% for msg in chat_messages %}
+{% include 'chatbot_app/partials/message.html' with message=msg user=user %}
+{% endfor %}

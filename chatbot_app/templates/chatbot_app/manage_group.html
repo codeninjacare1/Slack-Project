@@ -1,0 +1,57 @@
+{% extends 'chatbot_app/base.html' %}
+
+{% block title %}Manage {{ group.name }}{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h2>Manage Group: #{{ group.name }}</h2>
+
+    {% if group.admin == request.user %}
+    <form method="post" class="group-rename-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="name">Group Name</label>
+            <input type="text" name="name" id="name" value="{{ group.name }}" required>
+        </div>
+        <button type="submit" class="btn-primary">Update Name</button>
+    </form>
+    {% endif %}
+
+    <div class="members-list-section">
+        <h3>Members ({{ group.members.count }})</h3>
+        <ul class="manage-members-list">
+            {% for member in group.members.all %}
+            <li class="member-item">
+                <div class="member-info">
+                    <span
+                        class="status-indicator {% if member.profile.is_online %}online{% else %}offline{% endif %}"></span>
+                    {{ member.username }}
+                    {% if member == group.admin %} <span class="badge-admin">Admin</span>{% endif %}
+                </div>
+                {% if group.admin == request.user and member != request.user %}
+                <form action="{% url 'remove_group_member' group.id member.id %}" method="post"
+                    onsubmit="return confirm('Are you sure you want to remove this user?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-danger-sm" title="Remove User"><i class="fas fa-times"></i>
+                        Remove</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="danger-zone">
+        <h3>Danger Zone</h3>
+        <form action="{% url 'leave_group' group.id %}" method="post"
+            onsubmit="return confirm('Are you sure you want to leave this group?');">
+            {% csrf_token %}
+            <button type="submit" class="btn-danger">Leave Group</button>
+        </form>
+    </div>
+
+    <div class="form-actions" style="margin-top: 20px;">
+        <a href="{% url 'chat_group' group.id %}" class="btn-secondary">Back to Chat</a>
+    </div>
+</div>
+{% endblock %}

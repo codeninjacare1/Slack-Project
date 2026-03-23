@@ -1,0 +1,66 @@
+{% load chat_filters %}
+<div class="message {% if message.sender == user %}outgoing{% else %}incoming{% endif %}" id="message-{{ message.id }}">
+    <div class="message-avatar">
+        {% if message.sender.profile.avatar and message.sender.profile.avatar.name != 'avatars/default.png' %}
+        <img src="{{ message.sender.profile.avatar.url }}" alt="">
+        {% else %}
+        <div class="avatar-placeholder"><i class="fas fa-user"></i></div>
+        {% endif %}
+    </div>
+    <div class="message-content">
+        <div class="message-header">
+            <span class="sender-name">{{ message.sender.username }}</span>
+            <span class="timestamp">{{ message.timestamp|date:"g:i A" }}</span>
+        </div>
+        <div class="message-body">
+            {% if message.content %}
+            {{ message.content|linebreaksbr|highlight_mentions }}
+            {% endif %}
+
+            {% if message.file %}
+            <div class="message-file">
+                {% if message.is_image %}
+                <a href="{{ message.file.url }}" target="_blank"><img src="{{ message.file.url }}" alt="Image"></a>
+                {% else %}
+                <a href="{{ message.file.url }}" target="_blank" class="message-file-link">
+                    <i class="fas fa-file"></i>
+                    <span>{{ message.file.name|slice:"8:" }}</span>
+                    <i class="fas fa-download"></i>
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% for attachment in message.attachments.all %}
+            <div class="message-attachment">
+                {% if attachment.is_image %}
+                <div class="image-attachment">
+                    <a href="{{ attachment.file.url }}" target="_blank">
+                        <img src="{{ attachment.file.url }}" alt="Image Preview">
+                    </a>
+                </div>
+                {% else %}
+                <a href="{{ attachment.file.url }}" target="_blank" class="message-file-link">
+                    <i class="fas fa-file"></i>
+                    <span>{{ attachment.file.name|slice:"8:" }}</span>
+                    <i class="fas fa-download"></i>
+                </a>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% if message.sender == user %}
+    <div class="message-actions" style="display: flex; gap: 8px; align-items: center;">
+        <div class="edit-btn" hx-get="{% url 'edit_message' message.id %}" hx-target="#message-{{ message.id }}"
+            hx-swap="outerHTML" style="color: #616061; cursor: pointer; visibility: hidden;" title="Edit Message">
+            <i class="fas fa-pen"></i>
+        </div>
+        <div class="delete-btn" hx-post="{% url 'delete_message' message.id %}"
+            hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' hx-confirm="Are you sure?"
+            hx-target="#message-{{ message.id }}" hx-swap="outerHTML" title="Delete Message">
+            <i class="far fa-trash-alt"></i>
+        </div>
+    </div>
+    {% endif %}
+</div>

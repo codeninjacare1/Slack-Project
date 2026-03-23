@@ -1,0 +1,319 @@
+{% extends 'chatbot_app/base.html' %}
+
+{% block content %}
+<div class="chat-header">
+    <div class="header-info">
+        {% if group %}
+        <h3 class="clickable" hx-get="{% url 'group_info' group.id %}" hx-target="#group-modal-content"
+            title="View Group Details"># {{ group.name }}</h3>
+        <span style="font-size: 0.8rem; color: #616061; font-weight: normal;">
+            {{ group.members.count }} members
+            {% if group.admin == request.user %}
+            <a href="{% url 'add_group_member' group.id %}" title="Add Member"
+                style="margin-left: 10px; color: #616061;">
+                <i class="fas fa-user-plus"></i>
+            </a>
+            {% endif %}
+            <a href="{% url 'manage_group' group.id %}" title="Group Settings"
+                style="margin-left: 5px; color: #616061;">
+                <i class="fas fa-cog"></i>
+            </a>
+            {% if group.admin == request.user %}
+            <a href="{% url 'add_group_member' group.id %}" class="btn-add-user-header">
+                Add New User
+            </a>
+            {% endif %}
+        </span>
+        {% else %}
+        <h3>{{ chat_partner.username }}</h3>
+        <span class="status-indicator {% if chat_partner.profile.is_online %}online{% else %}offline{% endif %}"></span>
+        {% endif %}
+    </div>
+</div>
+
+<div class="chat-messages" id="chat-messages"
+    data-poll-url="{% if group %}{% url 'poll_group' group.id %}{% else %}{% url 'poll_user' chat_partner.id %}{% endif %}">
+    <div id="messages-container">
+        {% for message in chat_messages %}
+        {% if first_unread_id and message.id == first_unread_id %}
+        <div id="unread-separator" class="unread-separator">
+            <span class="unread-text">New Messages</span>
+        </div>
+        {% endif %}
+        {% include 'chatbot_app/partials/message.html' with message=message user=request.user %}
+        {% endfor %}
+    </div>
+</div>
+
+<div class="chat-input-area">
+    <!-- Using htmx to post message without reload, targeting #chat-messages -->
+    <form class="chat-form" hx-post="{{ request.path }}" hx-target="#chat-messages" hx-swap="beforeend"
+        hx-encoding="multipart/form-data" hx-on::after-request="this.reset()">
+        {% csrf_token %}
+        <div id="file-preview" class="file-preview-container"
+            style="display: none; flex-direction: column; align-items: stretch; gap: 4px;">
+            <!-- Previews will be injected here -->
+        </div>
+        <textarea name="content" class="chat-input"
+            placeholder="Message {% if group %}#{{ group.name }}{% else %}{{ chat_partner.username }}{% endif %}"
+            autofocus></textarea>
+
+        <div class="chat-actions">
+            <!-- File input -->
+            <label for="file-upload" class="upload-label" title="Attach up to 10 files">
+                <i class="fas fa-paperclip"></i>
+            </label>
+            <input type="file" name="files" id="file-upload" style="display: none;" multiple>
+            <span id="file-name" style="font-size: 0.8rem; color: #616061; margin-left: 8px;"></span>
+
+            <button type="submit"><i class="fas fa-paper-plane"></i></button>
+        </div>
+    </form>
+</div>
+
+<script>
+    // Scroll to bottom on load and when new content is added
+    function scrollToBottom() {
+        // Scroll to the latest message or the separator
+        const messagesContainer = document.getElementById('messages-container');
+        const unreadSeparator = document.getElementById('unread-separator');
+
+        if (unreadSeparator) {
+            unreadSeparator.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // Hide the separator after 10 seconds
+            setTimeout(() => {
+                unreadSeparator.style.opacity = '0';
+                setTimeout(() => unreadSeparator.remove(), 1000);
+            }, 10000);
+        } else if (messagesContainer) {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+    }
+
+    scrollToBottom();
+
+    document.body.addEventListener('htmx:afterSwap', function (evt) {
+        if (evt.detail.target.id === 'chat-messages') {
+            scrollToBottom();
+        }
+    });
+
+    // Polling logic
+    const chatContainer = document.getElementById('chat-messages');
+    const pollUrl = chatContainer.getAttribute('data-poll-url');
+
+    function getLastMessageId() {
+        const messages = document.querySelectorAll('.message');
+        if (messages.length > 0) {
+            const lastMsg = messages[messages.length - 1];
+            const id = lastMsg.id.replace('message-', '');
+            return id;
+        }
+        return 0;
+    }
+
+    // Request notification permission
+    if (Notification.permission !== "granted") {
+        Notification.requestPermission();
+    }
+
+    // Clear file selection
+    function clearFileSelection() {
+        const fileInput = document.getElementById('file-upload');
+        const preview = document.getElementById('file-preview');
+        fileInput.value = '';
+        preview.style.display = 'none';
+        preview.innerHTML = '';
+    }
+
+    // Show file preview on selection
+    document.getElementById('file-upload').addEventListener('change', function (e) {
+        const preview = document.getElementById('file-preview');
+        preview.innerHTML = '';
+
+        if (this.files && this.files.length > 0) {
+            if (this.files.length > 10) {
+                alert("You can only attach up to 10 files at a time.");
+                this.value = '';
+                preview.style.display = 'none';
+                return;
+            }
+
+            Array.from(this.files).forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'file-preview-item';
+                item.style.display = 'flex';
+                item.style.justifyContent = 'space-between';
+                item.style.alignItems = 'center';
+                item.style.padding = '4px 8px';
+                item.style.background = '#f1f1f1';
+                item.style.borderRadius = '4px';
+                item.innerHTML = `
+                    <span class="file-info" style="font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                        <i class="fas fa-file" style="margin-right: 5px; color: #1264a3;"></i> ${file.name}
+                    </span>
+                    <i class="fas fa-times remove-file" style="cursor: pointer; color: #adb5bd; font-size: 0.8rem;" onclick="removeSingleFile(${index})"></i>
+                `;
+                preview.appendChild(item);
+            });
+            preview.style.display = 'flex';
+        } else {
+            preview.style.display = 'none';
+        }
+    });
+
+    // Note: removing single file from multiple selection is tricky with standard input type=file.
+    // Usually requires a DataTransfer object or just clearing all. 
+    // For now, I'll implement a simple "Clear All" via the main X or just clear on click of any X for simplicity if desired.
+    // But user asked for "10 files one time", so maybe individual removal is better.
+    window.removeSingleFile = function (index) {
+        const fileInput = document.getElementById('file-upload');
+        const dt = new DataTransfer();
+        const { files } = fileInput;
+
+        for (let i = 0; i < files.length; i++) {
+            const file = files[i];
+            if (index !== i) dt.items.add(file);
+        }
+
+        fileInput.files = dt.files;
+        // Trigger change to refresh preview
+        fileInput.dispatchEvent(new Event('change'));
+    }
+
+    setInterval(function () {
+        const lastId = getLastMessageId();
+        fetch(`${pollUrl}?last_id=${lastId}`)
+            .then(response => response.text())
+            .then(html => {
+                if (html.trim().length > 0) {
+                    const container = document.getElementById('chat-messages');
+                    container.insertAdjacentHTML('beforeend', html);
+                    scrollToBottom();
+
+                    // Show notification if page is hidden
+                    if (document.hidden && Notification.permission === "granted") {
+                        new Notification("New message received!");
+                    }
+                }
+            })
+            .catch(err => console.error("Polling error:", err));
+
+    }, 3000);
+
+    // Custom form reset to clear file preview
+    document.body.addEventListener('htmx:afterRequest', function (evt) {
+        if (evt.target.classList.contains('chat-form')) {
+            clearFileSelection();
+        }
+    });
+
+    // Prevent empty or whitespace-only submission
+    document.querySelector('.chat-form').addEventListener('htmx:configRequest', function (evt) {
+        const content = evt.detail.parameters['content'] || '';
+        const fileInput = document.getElementById('file-upload');
+
+        const hasText = content.trim().length > 0;
+        const hasFile = fileInput.files && fileInput.files.length > 0;
+
+        if (!hasText && !hasFile) {
+            evt.preventDefault();
+            alert("Please enter a message or select a file.");
+        }
+    });
+
+    // Enter to submit
+    document.querySelector('.chat-input').addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            var form = this.closest('form');
+            if (form.reportValidity()) {
+                htmx.trigger(form, 'submit');
+            }
+        }
+    });
+
+    // Mention Logic
+    const users = [
+        {% for u in users %}
+    "{{ u.username }}",
+        {% endfor %}
+    ];
+
+    const input = document.querySelector('.chat-input');
+    const suggestionBox = document.createElement('div');
+    suggestionBox.className = 'suggestion-box';
+    suggestionBox.style.display = 'none';
+    document.body.appendChild(suggestionBox);
+
+    input.addEventListener('input', function (e) {
+        const val = this.value;
+        const cursorPosition = this.selectionStart;
+        const textBeforeCursor = val.substring(0, cursorPosition);
+        const lastAt = textBeforeCursor.lastIndexOf('@');
+
+        if (lastAt !== -1) {
+            const query = textBeforeCursor.substring(lastAt + 1);
+            if (!query.includes(' ')) {
+                const matches = users.filter(u => u.toLowerCase().startsWith(query.toLowerCase()));
+                if (matches.length > 0) {
+                    showSuggestions(matches, lastAt, cursorPosition);
+                    return;
+                }
+            }
+        }
+        suggestionBox.style.display = 'none';
+    });
+
+    function showSuggestions(matches, atIndex, cursorPosition) {
+        suggestionBox.innerHTML = '';
+        const rect = input.getBoundingClientRect();
+        suggestionBox.style.left = rect.left + 'px';
+        suggestionBox.style.top = (rect.top - matches.length * 30 - 10) + 'px'; // Position above input
+        suggestionBox.style.display = 'block';
+
+        matches.forEach(match => {
+            const div = document.createElement('div');
+            div.className = 'suggestion-item';
+            div.textContent = match;
+            div.onclick = function () {
+                const val = input.value;
+                const textBefore = val.substring(0, atIndex);
+                const textAfter = val.substring(cursorPosition);
+                input.value = textBefore + '@' + match + ' ' + textAfter;
+                suggestionBox.style.display = 'none';
+                input.focus();
+            };
+            suggestionBox.appendChild(div);
+        });
+    }
+
+    // Hide suggestions when clicking elsewhere
+    document.addEventListener('click', function (e) {
+        if (e.target !== input && e.target !== suggestionBox) {
+            suggestionBox.style.display = 'none';
+        }
+    });
+
+    // File upload feedback
+    const fileInput = document.getElementById('file-upload');
+    const fileNameDisplay = document.getElementById('file-name');
+
+    fileInput.addEventListener('change', function (e) {
+        if (this.files && this.files.length > 0) {
+            const fileName = this.files[0].name;
+            fileNameDisplay.innerHTML = `<i class="fas fa-paperclip"></i> ${fileName}`;
+        } else {
+            fileNameDisplay.innerHTML = '';
+        }
+    });
+
+    // Reset file input after form submission
+    document.body.addEventListener('htmx:afterRequest', function (evt) {
+        if (evt.detail.target.id === 'chat-messages') {
+            fileInput.value = '';
+            fileNameDisplay.innerHTML = '';
+        }
+    });
+</script>
+{% endblock %}

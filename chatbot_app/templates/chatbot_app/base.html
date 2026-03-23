@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SlackClone - {% block title %}Home{% endblock %}</title>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    {% load static %}
+    {% load chat_filters %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h2>WorkSpace</h2>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>Groups <a href="{% url 'create_group' %}" title="Create New Group"><i
+                            class="fas fa-plus add-icon"></i></a></h3>
+
+                {% if pending_invitations %}
+                <div class="pending-invites-sidebar" style="margin-bottom: 20px;">
+                    <h3 style="color: #ff9800;"><i class="fas fa-envelope-open-text"></i> Pending Invites</h3>
+                    <ul>
+                        {% for invite in pending_invitations %}
+                        <li style="padding: 5px 15px; font-size: 0.85rem; background: #4d394b;">
+                            <a href="{% url 'dashboard' %}" style="color: #fff; text-decoration: none;">
+                                Invited to #{{ invite.group.name }}
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                <ul>
+                    {% for g in groups %}
+                    <li class="{% if group and group.id == g.id %}active{% endif %}">
+                        <a href="{% url 'chat_group' g.id %}" id="group-link-{{ g.id }}">
+                            # {{ g.name }}
+                            <span class="unread-badge-container">
+                                {% with key='group_'|add:g.id|stringformat:"s" %}
+                                {% if unread_counts|get_item:key %}
+                                <span class="unread-badge">{{ unread_counts|get_item:key }}</span>
+                                {% endif %}
+                                {% endwith %}
+                            </span>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+            <div class="sidebar-section">
+                <h3>Direct Messages</h3>
+                <ul>
+                    {% for u in users %}
+                    <li class="{% if chat_partner and chat_partner.id == u.id %}active{% endif %}">
+                        <a href="{% url 'chat_user' u.id %}" class="user-link" id="user-link-{{ u.id }}">
+                            <span
+                                class="status-indicator {% if u.profile.is_currently_online %}online{% else %}offline{% endif %}"></span>
+                            {{ u.username }}{% if u == request.user %} (you){% endif %}
+                            <span class="unread-badge-container">
+                                {% with key='user_'|add:u.id|stringformat:"s" %}
+                                {% if unread_counts|get_item:key %}
+                                <span class="unread-badge">{{ unread_counts|get_item:key }}</span>
+                                {% endif %}
+                                {% endwith %}
+                            </span>
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="user-profile-bar">
+                <div class="user-info">
+                    <!-- <img src="{{ request.user.profile.avatar.url }}" alt="Avatar"> -->
+                    <span>
+                        <a href="{% if request.user.is_superuser %}{% url 'admin:index' %}{% else %}{% url 'edit_profile' %}{% endif %}"
+                            style="color: inherit; text-decoration: none;">
+                            {{ request.user.username }}
+                        </a>
+                    </span>
+                </div>
+                <div class="actions">
+                    <a href="{% url 'edit_profile' %}" title="Settings"><i class="fas fa-cog"></i></a>
+                    <form action="{% url 'logout' %}" method="post" style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="logout-btn"><i class="fas fa-sign-out-alt"></i></button>
+                    </form>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            {% if messages %}
+            <div class="messages-container">
+                {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">
+                    {{ message }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        // Poll for unread counts every 5 seconds
+        function updateUnreadCounts() {
+            fetch("{% url 'get_unread_counts' %}")
+                .then(response => response.json())
+                .then(data => {
+                    const counts = data.unread_counts;
+                    const onlineStatus = data.online_status;
+
+                    // Reset all badge containers
+                    document.querySelectorAll('.unread-badge-container').forEach(container => {
+                        container.innerHTML = '';
+                    });
+
+                    // Update with new counts
+                    for (const [key, count] of Object.entries(counts)) {
+                        const container = document.querySelector(`#${key.replace('_', '-link-')} .unread-badge-container`);
+                        if (container) {
+                            container.innerHTML = `<span class="unread-badge">${count}</span>`;
+                        }
+                    }
+
+                    // Update online status indicators
+                    for (const [userId, isOnline] of Object.entries(onlineStatus)) {
+                        const link = document.querySelector(`#user-link-${userId}`);
+                        if (link) {
+                            const indicator = link.querySelector('.status-indicator');
+                            if (indicator) {
+                                if (isOnline) {
+                                    indicator.classList.remove('offline');
+                                    indicator.classList.add('online');
+                                } else {
+                                    indicator.classList.remove('online');
+                                    indicator.classList.add('offline');
+                                }
+                            }
+                        }
+                    }
+                })
+                .catch(err => console.error("Unread counts poll error:", err));
+        }
+
+        setInterval(updateUnreadCounts, 5000);
+
+        // Modal handling
+        document.body.addEventListener('htmx:afterSwap', function (evt) {
+            if (evt.detail.target.id === 'group-modal-content') {
+                document.getElementById('group-modal').style.display = 'block';
+            }
+        });
+
+        // Close modal when clicking outside
+        window.onclick = function (event) {
+            const modal = document.getElementById('group-modal');
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+    </script>
+
+    <!-- Group Details Modal -->
+    <div id="group-modal" class="modal">
+        <div id="group-modal-content" class="modal-content">
+            <!-- Content loaded via HTMX -->
+        </div>
+    </div>
+</body>
+
+</html>

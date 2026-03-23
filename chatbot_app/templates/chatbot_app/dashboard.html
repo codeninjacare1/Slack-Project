@@ -1,0 +1,32 @@
+{% extends 'chatbot_app/base.html' %}
+
+{% block content %}
+<div
+    style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #616061;">
+
+    {% if pending_invitations %}
+    <div class="invitations-container" style="max-width: 500px; width: 100%; padding: 20px;">
+        <h2 style="margin-bottom: 20px; color: #1d1c1d; text-align: center;">Pending Invitations</h2>
+        {% for invite in pending_invitations %}
+        <div class="invite-card"
+            style="background: white; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <p style="margin-bottom: 15px; font-size: 1.1rem;">
+                <strong>{{ invite.invited_by.username }}</strong> has invited you to join <strong>#{{ invite.group.name
+                    }}</strong>
+            </p>
+            <div style="display: flex; gap: 10px;">
+                <a href="{% url 'confirm_group_invitation' invite.token %}" class="btn-primary"
+                    style="flex: 1; text-align: center; background: #2bac76; color: white; padding: 10px; border-radius: 4px; text-decoration: none; font-weight: bold;">Accept</a>
+                <a href="{% url 'decline_group_invitation' invite.token %}" class="btn-secondary"
+                    style="flex: 1; text-align: center; border: 1px solid #ddd; color: #e01e5a; padding: 10px; border-radius: 4px; text-decoration: none; font-weight: bold;">Decline</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <i class="far fa-comments" style="font-size: 4rem; margin-bottom: 20px;"></i>
+    <h2>Welcome to Chatbot App</h2>
+    <p>Select a group or a user from the sidebar to start chatting.</p>
+    {% endif %}
+</div>
+{% endblock %}

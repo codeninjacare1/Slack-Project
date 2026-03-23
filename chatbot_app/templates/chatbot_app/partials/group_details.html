@@ -1,0 +1,37 @@
+<div class="modal-header">
+    <h2>Group Details: #{{ group.name }}</h2>
+    <span class="close-modal" onclick="document.getElementById('group-modal').style.display='none'">&times;</span>
+</div>
+<div class="modal-body">
+    <div class="group-info-section">
+        <h3>Admin</h3>
+        <div class="member-item">
+            <span
+                class="status-indicator {% if group.admin.profile.is_currently_online %}online{% else %}offline{% endif %}"></span>
+            <strong>{{ group.admin.username }}</strong> (Owner)
+        </div>
+    </div>
+
+    <hr>
+
+    <div class="group-info-section">
+        <h3>Members ({{ group.members.count }})</h3>
+        <div class="member-list">
+            {% for member in group.members.all %}
+            <div class="member-item">
+                <span
+                    class="status-indicator {% if member.profile.is_currently_online %}online{% else %}offline{% endif %}"></span>
+                {{ member.username }}
+                {% if member == group.admin %}<span class="badge">Admin</span>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if group.admin == request.user %}
+    <div class="modal-actions">
+        <a href="{% url 'add_group_member' group.id %}" class="btn-primary">Add Member</a>
+        <a href="{% url 'manage_group' group.id %}" class="btn-secondary">Settings</a>
+    </div>
+    {% endif %}
+</div>

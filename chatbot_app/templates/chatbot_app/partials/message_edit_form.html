@@ -1,0 +1,13 @@
+<div class="message {% if message.sender == user %}outgoing{% else %}incoming{% endif %}" id="message-{{ message.id }}">
+    <div class="message-content" style="width: 100%;">
+        <form hx-post="{% url 'edit_message' message.id %}" hx-target="#message-{{ message.id }}" hx-swap="outerHTML"
+            style="display: flex; gap: 5px;">
+            {% csrf_token %}
+            <textarea name="content" class="chat-input" style="height: auto;" autofocus>{{ message.content }}</textarea>
+            <button type="submit" class="btn-primary" style="padding: 5px 10px;">Save</button>
+            <button type="button" hx-get="{% url 'get_message_partial' message.id %}"
+                hx-target="#message-{{ message.id }}" hx-swap="outerHTML"
+                style="padding: 5px 10px; background: #ccc; border:none; border-radius: 4px;">Cancel</button>
+        </form>
+    </div>
+</div>

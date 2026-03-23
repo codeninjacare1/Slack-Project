@@ -1,0 +1,32 @@
+{% extends 'chatbot_app/base.html' %}
+
+{% block content %}
+<div class="auth-container" style="max-width: 600px; margin: 50px auto; padding: 20px;">
+    <h2>Create New Group</h2>
+    <form method="post" class="auth-form">
+        {% csrf_token %}
+        <div class="form-group">
+            <label>Group Name</label>
+            <input type="text" name="name" required placeholder="e.g. Project Alpha">
+        </div>
+
+        <div class="form-group">
+            <label>Add Members</label>
+            <div class="user-list" style="max-height: 200px; overflow-y: auto; border: 1px solid #ccc; padding: 10px;">
+                {% for user in available_users %}
+                <div class="checkbox-item" style="margin-bottom: 5px;">
+                    <label>
+                        <input type="checkbox" name="members" value="{{ user.id }}">
+                        {{ user.username }}
+                    </label>
+                </div>
+                {% empty %}
+                <p>No other users found.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <button type="submit" class="btn-primary">Create Group</button>
+    </form>
+</div>
+{% endblock %}

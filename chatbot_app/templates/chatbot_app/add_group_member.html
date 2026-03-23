@@ -1,0 +1,44 @@
+{% extends 'chatbot_app/base.html' %}
+
+{% block title %}Add Members to {{ group.name }}{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h2>Add Members to #{{ group.name }}</h2>
+    <form method="post">
+        {% csrf_token %}
+        {% if group.admin == request.user %}
+        <div class="form-group">
+            <label>Select Users to Invite:</label>
+            <div class="user-select-list">
+                {% for user in available_users %}
+                <div class="user-option">
+                    <input type="checkbox" name="members" value="{{ user.id }}" id="user_{{ user.id }}">
+                    <label for="user_{{ user.id }}" class="user-option-label">
+                        <span
+                            class="status-indicator {% if user.profile.is_online %}online{% else %}offline{% endif %}"></span>
+                        {{ user.username }}
+                    </label>
+                </div>
+                {% empty %}
+                <p>No new users available to add.</p>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="form-group" style="margin-top: 20px; border-top: 1px solid #ddd; padding-top: 20px;">
+            <label for="invite_email">Or Invite by Email:</label>
+            <input type="email" name="invite_email" id="invite_email" class="form-control"
+                placeholder="user@example.com"
+                style="width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ddd; border-radius: 4px;">
+            <small style="color: #666;">Enter the email of a registered user to invite them to this group.</small>
+        </div>
+
+        <div class="form-actions">
+            <button type="submit" class="btn-primary">Send Invitations</button>
+            <a href="{% url 'chat_group' group.id %}" class="btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

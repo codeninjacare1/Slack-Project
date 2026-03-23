@@ -1,0 +1,32 @@
+{% extends 'chatbot_app/base.html' %}
+{% block content %}
+<div style="padding: 40px; max-width: 600px;">
+    <h2>Edit Profile</h2>
+    <form method="post" enctype="multipart/form-data" class="chat-form" style="display: block;">
+        {% csrf_token %}
+        <div style="margin-bottom: 20px;">
+            <label>Avatar</label><br>
+            {% if profile.avatar %}
+            <img src="{{ profile.avatar.url }}" width="100" style="border-radius: 4px; margin: 10px 0;">
+            {% endif %}
+            <input type="file" name="avatar">
+        </div>
+
+        <label>First Name</label>
+        <input type="text" name="first_name" value="{{ user.first_name }}" class="chat-input"
+            style="border: 1px solid #ddd; padding: 8px; margin-bottom: 10px;">
+
+        <label>Last Name</label>
+        <input type="text" name="last_name" value="{{ user.last_name }}" class="chat-input"
+            style="border: 1px solid #ddd; padding: 8px; margin-bottom: 10px;">
+
+        <label>Email</label>
+        <input type="email" name="email" value="{{ user.email }}" class="chat-input"
+            style="border: 1px solid #ddd; padding: 8px; margin-bottom: 20px;">
+
+        <div class="chat-actions">
+            <button type="submit">Save Changes</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
